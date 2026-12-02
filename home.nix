@@ -1,5 +1,9 @@
 { pkgs, lib, ... }:
 let
+  arnoldcJar = pkgs.fetchurl {
+    url = "https://lhartikk.github.io/ArnoldC.jar";
+    hash = "sha256-wmsDQtNS5pg4vH2rZzBUhO2spwIALPeT9h+BfZ3Bwx0=";
+  };
   langs = [
     { name = "Node";    bin = "node";   pkg = pkgs.nodejs;         file = ./hello/hello.js;    run = f: "node ${f}"; }
     { name = "PHP";     bin = "php";    pkg = pkgs.php;            file = ./hello/hello.php;   run = f: "php ${f}"; }
@@ -19,17 +23,29 @@ let
     { name = "Lisp";    bin = "sbcl";   pkg = pkgs.sbcl;           file = ./hello/hello.lisp;  run = f: "sbcl --script ${f}"; }
     { name = "Prolog";  bin = "swipl";  pkg = pkgs.swi-prolog;     file = ./hello/hello.pro;   run = f: "swipl ${f}"; }
     { name = "OCaml";   bin = "ocaml";  pkg = pkgs.ocaml;          file = ./hello/hello.ml;    run = f: "ocaml ${f}"; }
+    { name = "Haskell"; bin = "runghc"; pkg = pkgs.ghc;            file = ./hello/hello.hs;    run = f: "runghc ${f}"; }
     { name = "Rust";    bin = "rustc";  pkg = pkgs.rustc;          file = ./hello/hello.rs;    run = f: "rustc ${f} -o $tmp/r >/dev/null 2>&1 && $tmp/r"; }
     { name = "COBOL";   bin = "cobc";   pkg = pkgs.gnucobol;       file = ./hello/hello.cob;   run = f:  "cp ${f} $tmp/h.cob && cobc -x -free $tmp/h.cob -o $tmp/cb >/dev/null 2>&1 && $tmp/cb"; }
     { name = "Pascal";  bin = "fpc";    pkg = pkgs.fpc;            file = ./hello/hello.pas;   run = f: "fpc -v0 ${f} -o$tmp/p >/dev/null 2>&1 && $tmp/p"; }
     { name = "ASM";     bin = "clang";  pkg = pkgs.clang;          file = ./hello/hello.s;     run = f: "clang ${f} -o $tmp/a >/dev/null 2>&1 && $tmp/a"; }
   ];
-
-  helloAll = pkgs.writeShellApplication {
-    name = "hello-all";
+  extras = [
+    { name = "Brainfuck"; bin = "perl"; pkg = pkgs.perl;    file = ./hello/hello.bf;  run = f: "perl ${./hello/bf.pl} ${f}"; }
+    { name = "make";      bin = "make"; pkg = pkgs.gnumake; file = ./hello/hello.mk;  run = f: "make -s -f ${f}"; }
+    { name = "sed";       bin = "sed";  pkg = pkgs.gnused;  file = ./hello/hello.sed; run = f: "echo | sed -f ${f}"; }
+    { name = "bc";        bin = "bc";   pkg = pkgs.bc;      file = ./hello/hello.bc;  run = f: "bc -q ${f}"; }
+    { name = "Befunge";    bin = "perl"; pkg = pkgs.perl; file = ./hello/hello.bef; run = f: "perl ${./hello/bef.pl} ${f}"; }
+    { name = "Whitespace"; bin = "perl"; pkg = pkgs.perl; file = ./hello/hello.ws;  run = f: "perl ${./hello/ws.pl} ${f}"; }
+    { name = "Ook!";       bin = "perl"; pkg = pkgs.perl; file = ./hello/hello.ook; run = f: "perl ${./hello/ook.pl} ${f} | perl ${./hello/bf.pl}"; }
+    { name = "LOLCODE"; bin = "lolcode-lci"; pkg = pkgs.lolcode; file = ./hello/hello.lol; run = f: "lolcode-lci ${f}"; }
+    { name = "BQN"; bin = "bqn"; pkg = pkgs.bqn; file = ./hello/hello.bqn; run = f: "bqn ${f}"; }
+    { name = "ArnoldC"; bin = "java"; pkg = pkgs.jdk21_headless; file = ./hello/hello.arnoldc;
+      run = f: "cd $tmp && cp ${f} hello.arnoldc && java -jar ${arnoldcJar} hello.arnoldc >/dev/null 2>&1 && java hello"; }
+  ];
+  mkHello = name: list: pkgs.writeShellApplication {
+    inherit name;
     excludeShellChecks = [ "SC2016" ];
-    runtimeInputs = (map (l: l.pkg) langs) ++ [ pkgs.coreutils ];
-    text = ''
+    runtimeInputs = (map (l: l.pkg) list) ++ [ pkgs.coreutils ];    text = ''
       tmp=$(mktemp -d)
       export tmp
       ok=0
@@ -54,20 +70,22 @@ let
         fi
         printf '%s\t%s\n' "$name" "$ms" >> "$tmp/times"
       }
-      ${lib.concatMapStrings (l: "check ${lib.escapeShellArg l.name} ${l.bin} ${l.file} ${lib.escapeShellArg (l.run l.file)}\n") langs}
-      echo
+     ${lib.concatMapStrings (l: "check ${lib.escapeShellArg l.name} ${l.bin} ${l.file} ${lib.escapeShellArg (l.run l.file)}\n") list}
+     echo
       echo "$ok/$total"
       echo "--- 遅い順 ---"
       sort -t "$(printf '\t')" -k2 -nr "$tmp/times" | head -5
     '';
   };
+  helloAll   = mkHello "hello-all"   langs;
+  helloExtra = mkHello "hello-extra" extras;
 in
 {
   home.username = "admin";
   home.homeDirectory = "/Users/admin";
   home.stateVersion = "25.05";
 
-  home.packages = (map (l: l.pkg) langs) ++ [ helloAll ];
+  home.packages = (map (l: l.pkg) (langs ++ extras)) ++ [ helloAll helloExtra ];
 
   programs.zsh = {
     enable = true;
