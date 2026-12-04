@@ -34,7 +34,7 @@ let
     { name = "make";      bin = "make"; pkg = pkgs.gnumake; file = ./hello/hello.mk;  run = f: "make -s -f ${f}"; }
     { name = "sed";       bin = "sed";  pkg = pkgs.gnused;  file = ./hello/hello.sed; run = f: "echo | sed -f ${f}"; }
     { name = "bc";        bin = "bc";   pkg = pkgs.bc;      file = ./hello/hello.bc;  run = f: "bc -q ${f}"; }
-    { name = "Befunge";    bin = "perl"; pkg = pkgs.perl; file = ./hello/hello.bef; run = f: "perl ${./hello/bef.pl} ${f}"; }
+    { name = "Befunge";    bin = "perl"; pkg = pkgs.perl; file = ./hello/hello.bef; expect = "Hello, World!"; run = f: "perl ${./hello/bef.pl} ${f}"; }
     { name = "Whitespace"; bin = "perl"; pkg = pkgs.perl; file = ./hello/hello.ws;  run = f: "perl ${./hello/ws.pl} ${f}"; }
     { name = "Ook!";       bin = "perl"; pkg = pkgs.perl; file = ./hello/hello.ook; run = f: "perl ${./hello/ook.pl} ${f} | perl ${./hello/bf.pl}"; }
     { name = "LOLCODE"; bin = "lolcode-lci"; pkg = pkgs.lolcode; file = ./hello/hello.lol; run = f: "lolcode-lci ${f}"; }
@@ -51,7 +51,7 @@ let
       ok=0
       total=0
       check() {
-        name=$1; bin=$2; srcfile=$3; cmd=$4
+        name=$1; bin=$2; srcfile=$3; cmd=$4; expect=$5
         total=$((total+1))
         printf '\n\033[1;36m━━ %s ━━\033[0m\n' "$name"
         cat "$srcfile"
@@ -62,7 +62,7 @@ let
         t1=$(date +%s%N)
         ms=$(( (t1 - t0) / 1000000 ))
         printf '%s\n' "$out"
-        if [ "$out" = "hello, world" ] && [[ "$path" == /nix/store/* ]]; then
+        if [ "$out" = "$expect" ] && [[ "$path" == /nix/store/* ]]; then
           ok=$((ok+1))
           printf '\033[1;32m✔\033[0m %s ms  %s\n' "$ms" "$path"
         else
@@ -70,8 +70,8 @@ let
         fi
         printf '%s\t%s\n' "$name" "$ms" >> "$tmp/times"
       }
-     ${lib.concatMapStrings (l: "check ${lib.escapeShellArg l.name} ${l.bin} ${l.file} ${lib.escapeShellArg (l.run l.file)}\n") list}
-     echo
+      ${lib.concatMapStrings (l: "check ${lib.escapeShellArg l.name} ${l.bin} ${l.file} ${lib.escapeShellArg (l.run l.file)} ${lib.escapeShellArg (l.expect or "hello, world")}\n") list}
+      echo
       echo "$ok/$total"
       echo "--- 遅い順 ---"
       sort -t "$(printf '\t')" -k2 -nr "$tmp/times" | head -5
